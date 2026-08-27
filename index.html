@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pizza Run — Jogo de Produção</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #1a1a1a;
+    --bg2:      #242424;
+    --bg3:      #2e2e2e;
+    --red:      #c0392b;
+    --red-lit:  #e74c3c;
+    --gold:     #f39c12;
+    --gold-lit: #f7c259;
+    --text:     #f0ebe3;
+    --muted:    #8a8070;
+    --radius:   10px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    background: var(--red);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 3px solid var(--gold);
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { font-family: 'Oswald', sans-serif; font-size: 1.6rem; letter-spacing: 2px; color: #fff; }
+  header h1 span { color: var(--gold); }
+  #score-bar { display: flex; gap: 18px; align-items: center; }
+  .score-chip { background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.15); border-radius: 20px; padding: 4px 14px; font-size: .85rem; font-weight: 600; }
+  .score-chip span { color: var(--gold); }
+
+  .screen { display: none; padding: 32px 24px; max-width: 860px; margin: 0 auto; }
+  .screen.active { display: block; }
+
+  #intro-screen { text-align: center; padding-top: 48px; }
+  .intro-emoji { font-size: 5rem; line-height: 1; margin-bottom: 16px; }
+  .intro-title { font-family: 'Oswald', sans-serif; font-size: 2.8rem; color: var(--red-lit); letter-spacing: 2px; }
+  .intro-sub { color: var(--muted); font-size: 1rem; margin: 10px 0 28px; }
+  .challenge-list { text-align: left; display: inline-block; background: var(--bg2); border-radius: var(--radius); padding: 20px 28px; margin-bottom: 32px; }
+  .challenge-list li { list-style: none; padding: 6px 0; font-size: .95rem; }
+  .challenge-list li::before { content: "🍕 "; }
+  .btn { background: var(--red); color: #fff; border: none; border-radius: var(--radius); padding: 14px 36px; font-family: 'Oswald', sans-serif; font-size: 1.1rem; letter-spacing: 1px; cursor: pointer; transition: .2s; }
+  .btn:hover { background: var(--red-lit); transform: translateY(-2px); }
+  .btn.gold { background: var(--gold); color: #111; }
+  .btn.gold:hover { background: var(--gold-lit); }
+  .btn.outline { background: transparent; border: 2px solid var(--red); color: var(--red-lit); }
+  .btn.outline:hover { background: var(--red); color: #fff; }
+
+  .challenge-header { display: flex; align-items: center; gap: 14px; background: var(--red); border-radius: var(--radius) var(--radius) 0 0; padding: 16px 22px; }
+  .ch-num { background: var(--gold); color: #111; font-family: 'Oswald', sans-serif; font-size: 1.4rem; font-weight: 700; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .ch-title { font-family: 'Oswald', sans-serif; font-size: 1.3rem; letter-spacing: 1px; }
+  .ch-desc { color: rgba(255,255,255,.75); font-size: .85rem; margin-top: 2px; }
+  .challenge-body { background: var(--bg2); border-radius: 0 0 var(--radius) var(--radius); border: 1px solid var(--bg3); border-top: none; padding: 24px; margin-bottom: 24px; }
+
+  .feedback { display: none; border-radius: var(--radius); padding: 14px 18px; margin-top: 16px; font-weight: 600; }
+  .feedback.ok { background: #1a3a1a; border: 1px solid #2d7a2d; color: #6fdd6f; }
+  .feedback.err { background: #3a1a1a; border: 1px solid #7a2d2d; color: #ef8080; }
+
+  .drag-zone { display: flex; flex-direction: column; gap: 8px; min-height: 50px; padding: 10px; background: var(--bg3); border-radius: var(--radius); border: 2px dashed var(--muted); margin-bottom: 10px; }
+  .drag-zone.target { border-color: var(--gold); background: #2a2510; }
+  .drag-item { background: var(--bg); border: 1px solid var(--bg3); border-radius: 8px; padding: 10px 14px; cursor: grab; display: flex; align-items: center; gap: 10px; user-select: none; transition: .15s; }
+  .drag-item:active { cursor: grabbing; opacity: .7; }
+  .drag-item .icon { font-size: 1.3rem; }
+
+  .step-flow { display: flex; flex-direction: column; gap: 10px; }
+  .step-card { background: var(--bg3); border: 2px solid transparent; border-radius: var(--radius); padding: 14px 18px; cursor: pointer; transition: .2s; display: flex; align-items: center; gap: 12px; }
+  .step-card:hover { border-color: var(--red); }
+  .step-card.selected { border-color: var(--gold); background: #2a2510; }
+  .step-card .step-num { font-family: 'Oswald', sans-serif; font-size: 1.4rem; color: var(--red-lit); width: 32px; text-align: center; flex-shrink: 0; }
+
+  .classify-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .classify-col { background: var(--bg3); border-radius: var(--radius); padding: 12px; }
+  .classify-col h4 { font-family: 'Oswald', sans-serif; font-size: .9rem; letter-spacing: 1px; margin-bottom: 8px; color: var(--gold); text-align: center; }
+  .classify-col .drag-zone { min-height: 80px; }
+  .classify-chip { background: var(--bg); border: 1px solid var(--bg3); border-radius: 20px; padding: 6px 14px; cursor: grab; font-size: .85rem; user-select: none; transition: .15s; }
+  .classify-chip:active { opacity: .7; }
+
+  .process-lane { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0; }
+  .lane-step { background: var(--bg3); border: 2px solid var(--bg3); border-radius: 8px; padding: 10px 12px; min-width: 80px; text-align: center; cursor: pointer; transition: .2s; font-size: .8rem; }
+  .lane-step:hover { border-color: var(--red); }
+  .lane-step.picked { border-color: var(--gold); background: #2a2510; }
+  .lane-step .stime { display: block; font-family: 'Oswald', sans-serif; font-size: 1.1rem; color: var(--red-lit); }
+  .lane-arrow { color: var(--muted); font-size: 1.2rem; }
+
+  textarea { width: 100%; background: var(--bg3); border: 1px solid var(--muted); border-radius: var(--radius); color: var(--text); padding: 14px; font-family: 'Inter', sans-serif; font-size: .95rem; resize: vertical; min-height: 100px; margin-top: 10px; }
+  textarea:focus { outline: none; border-color: var(--gold); }
+
+  #result-screen { text-align: center; padding-top: 48px; }
+  .result-circle { width: 130px; height: 130px; border-radius: 50%; background: var(--red); border: 4px solid var(--gold); display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 24px; font-family: 'Oswald', sans-serif; }
+  .result-circle .big { font-size: 2.8rem; color: var(--gold); }
+  .result-circle .label { font-size: .75rem; color: rgba(255,255,255,.7); }
+  .result-title { font-family: 'Oswald', sans-serif; font-size: 2.2rem; margin-bottom: 8px; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 20px 0; }
+  .badge { background: var(--bg2); border: 1px solid var(--bg3); border-radius: 20px; padding: 6px 16px; font-size: .85rem; color: var(--gold); }
+
+  #progress-dots { display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bg3); border: 2px solid var(--muted); transition: .3s; }
+  .dot.done { background: var(--gold); border-color: var(--gold); }
+  .dot.active { background: var(--red-lit); border-color: var(--red-lit); }
+
+  .stock-map { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; }
+  .stock-node { background: var(--bg3); border: 2px solid var(--bg3); border-radius: var(--radius); padding: 12px 14px; min-width: 100px; text-align: center; cursor: pointer; transition: .2s; position: relative; font-size: .85rem; }
+  .stock-node:hover { border-color: var(--red); }
+  .stock-node.marked { border-color: var(--gold); background: #2a2510; }
+  .stock-node.marked::after { content: "📦"; position: absolute; top: -10px; right: -10px; font-size: 1.1rem; }
+  .stock-node .sname { font-weight: 600; font-size: .9rem; }
+  .stock-node .sdesc { color: var(--muted); font-size: .75rem; margin-top: 4px; }
+
+  .mt { margin-top: 16px; }
+  .muted { color: var(--muted); font-size: .85rem; }
+  p { line-height: 1.6; }
+  hr { border: none; border-top: 1px solid var(--bg3); margin: 16px 0; }
+
+  /* ═══════════════════════════════════
+     CHALLENGE 7 — PIZZA BUILDER
+  ═══════════════════════════════════ */
+  #ch7-screen .challenge-header { background: linear-gradient(135deg, #8b0000, #c0392b); }
+
+  .pizza-workshop {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  /* Pizza visual */
+  .pizza-visual-wrap {
+    position: sticky;
+    top: 80px;
+    text-align: center;
+  }
+
+  .pizza-stage-label {
+    font-family: 'Oswald', sans-serif;
+    font-size: .85rem;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .pizza-canvas {
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    margin: 0 auto;
+    position: relative;
+    background: #d4a574;
+    box-shadow: 0 8px 32px rgba(0,0,0,.5), inset 0 0 20px rgba(0,0,0,.2);
+    transition: all .4s cubic-bezier(.34,1.56,.64,1);
+    overflow: hidden;
+  }
+
+  .pizza-canvas.pulse {
+    animation: pizzaPulse .4s ease;
+  }
+
+  @keyframes pizzaPulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+
+  /* Layer system */
+  .pizza-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity .5s ease;
+    pointer-events: none;
+  }
+  .pizza-layer.visible { opacity: 1; }
+
+  /* Dough — tan */
+  .layer-dough {
+    background: radial-gradient(circle at 40% 35%, #e8c99a 0%, #d4a574 40%, #b8854a 80%, #8b5e30 100%);
+  }
+  /* Edge crust */
+  .layer-crust {
+    background: radial-gradient(circle at 50% 50%, transparent 73%, #c4813a 74%, #a0612a 82%, #7a4820 90%, #5c3415 100%);
+  }
+  /* Tomato sauce */
+  .layer-sauce {
+    background: radial-gradient(circle at 50% 50%, #c0392b 0%, #922b21 65%, transparent 73%);
+    mix-blend-mode: multiply;
+  }
+  /* Cheese */
+  .layer-cheese {
+    background: radial-gradient(circle at 50% 50%, rgba(255,230,100,.85) 0%, rgba(240,200,60,.7) 60%, transparent 73%);
+  }
+  /* Calabresa dots */
+  .layer-calabresa {
+    background: radial-gradient(circle at 50% 50%, transparent 0%, transparent 72%);
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+  }
+  .layer-calabresa::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 38% 35%, rgba(100,20,20,.9) 0%, rgba(100,20,20,.9) 5%, transparent 6%),
+      radial-gradient(circle at 62% 40%, rgba(120,25,25,.9) 0%, rgba(120,25,25,.9) 5.5%, transparent 6.5%),
+      radial-gradient(circle at 45% 60%, rgba(90,15,15,.9) 0%, rgba(90,15,15,.9) 6%, transparent 7%),
+      radial-gradient(circle at 30% 55%, rgba(110,22,22,.9) 0%, rgba(110,22,22,.9) 4.5%, transparent 5.5%),
+      radial-gradient(circle at 65% 58%, rgba(105,20,20,.9) 0%, rgba(105,20,20,.9) 5%, transparent 6%),
+      radial-gradient(circle at 52% 30%, rgba(95,18,18,.9) 0%, rgba(95,18,18,.9) 4%, transparent 5%),
+      radial-gradient(circle at 35% 45%, rgba(115,23,23,.9) 0%, rgba(115,23,23,.9) 5%, transparent 6%);
+  }
+  /* Onion rings */
+  .layer-onion {
+    background: transparent;
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+  }
+  .layer-onion::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+      radial-gradient(ellipse 10px 3px at 55% 38%, rgba(180,140,200,.85) 0%, transparent 100%),
+      radial-gradient(ellipse 12px 3px at 42% 52%, rgba(190,150,210,.85) 0%, transparent 100%),
+      radial-gradient(ellipse 8px 3px at 60% 55%, rgba(175,135,195,.85) 0%, transparent 100%),
+      radial-gradient(ellipse 10px 3px at 35% 40%, rgba(185,145,205,.85) 0%, transparent 100%),
+      radial-gradient(ellipse 9px 3px at 50% 63%, rgba(180,138,200,.85) 0%, transparent 100%),
+      radial-gradient(ellipse 11px 3px at 63% 44%, rgba(188,148,208,.85) 0%, transparent 100%);
+  }
+  /* Baked effect */
+  .layer-baked {
+    background: radial-gradient(circle at 50% 50%, transparent 0%, transparent 65%, rgba(100,50,0,.15) 75%, rgba(80,30,0,.3) 85%, rgba(60,20,0,.45) 100%);
+    mix-blend-mode: multiply;
+  }
+  .layer-baked-spots {
+    background:
+      radial-gradient(circle at 42% 38%, rgba(160,80,0,.25) 0%, transparent 8%),
+      radial-gradient(circle at 61% 52%, rgba(180,90,0,.2) 0%, transparent 6%),
+      radial-gradient(circle at 35% 60%, rgba(150,70,0,.22) 0%, transparent 7%),
+      radial-gradient(circle at 58% 30%, rgba(170,85,0,.2) 0%, transparent 6%);
+  }
+
+  /* Cut lines */
+  .layer-cut {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .layer-cut::before, .layer-cut::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(255,255,255,.6);
+  }
+  .layer-cut::before { width: 2px; height: 100%; }
+  .layer-cut::after { width: 100%; height: 2px; }
+  .layer-cut .cut-diag1, .layer-cut .cut-diag2 {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 2px; height: 100%;
+    background: rgba(255,255,255,.6);
+    transform-origin: center center;
+  }
+  .layer-cut .cut-diag1 { transform: translate(-50%, -50%) rotate(45deg); }
+  .layer-cut .cut-diag2 { transform: translate(-50%, -50%) rotate(-45deg); }
+
+  /* Box lid */
+  .box-wrap {
+    display: none;
+    text-align: center;
+    margin-top: 10px;
+  }
+  .box-wrap.visible { display: block; }
+  .box-container {
+    width: 240px;
+    height: 60px;
+    margin: 0 auto;
+    position: relative;
+    cursor: pointer;
+  }
+  .box-base {
+    width: 240px;
+    height: 60px;
+    background: linear-gradient(135deg, #c8860a, #a06808);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Oswald', sans-serif;
+    font-size: 1rem;
+    color: var(--gold-lit);
+    letter-spacing: 2px;
+    border: 2px solid #e09a0f;
+    position: relative;
+    overflow: hidden;
+  }
+  .box-base::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(255,255,255,.1), transparent);
+  }
+  .box-lid {
+    width: 240px;
+    height: 60px;
+    background: linear-gradient(135deg, #d4920f, #b07a0a);
+    border-radius: 6px;
+    position: absolute;
+    top: 0; left: 0;
+    transform-origin: top center;
+    transition: transform .6s cubic-bezier(.34,1.2,.64,1);
+    border: 2px solid #e09a0f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+  }
+  .box-lid.open { transform: rotateX(-160deg); }
+
+  /* Steps panel */
+  .steps-panel { display: flex; flex-direction: column; gap: 8px; }
+
+  .build-step {
+    background: var(--bg3);
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: all .25s;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .build-step::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--red) 0%, transparent 100%);
+    opacity: 0;
+    transition: opacity .3s;
+  }
+  .build-step:hover:not(.done):not(.locked) { border-color: var(--red); }
+  .build-step:hover:not(.done):not(.locked)::before { opacity: .08; }
+  .build-step.active-step { border-color: var(--gold); background: #2a2510; }
+  .build-step.done { border-color: #2d7a2d; background: #1a3a1a; cursor: default; }
+  .build-step.locked { opacity: .4; cursor: not-allowed; }
+
+  .step-icon-wrap {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+    transition: all .3s;
+    position: relative;
+    z-index: 1;
+  }
+  .build-step.done .step-icon-wrap { background: #2d7a2d; }
+  .build-step.active-step .step-icon-wrap { background: var(--gold); }
+
+  .step-info { flex: 1; position: relative; z-index: 1; }
+  .step-name { font-weight: 600; font-size: .95rem; }
+  .step-hint { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+  .build-step.done .step-hint { color: #6fdd6f; }
+
+  .step-check {
+    font-size: 1.2rem;
+    position: relative;
+    z-index: 1;
+    opacity: 0;
+    transition: opacity .3s;
+  }
+  .build-step.done .step-check { opacity: 1; }
+
+  /* Action button in panel */
+  .step-action-btn {
+    background: var(--red);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-family: 'Oswald', sans-serif;
+    font-size: .9rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: .2s;
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+  }
+  .step-action-btn:hover { background: var(--red-lit); }
+  .step-action-btn.gold-btn { background: var(--gold); color: #111; }
+  .step-action-btn.gold-btn:hover { background: var(--gold-lit); }
+
+  /* Oven animation */
+  .oven-timer {
+    display: none;
+    margin-top: 12px;
+    text-align: center;
+  }
+  .oven-timer.visible { display: block; }
+  .oven-bar-track {
+    height: 12px;
+    background: var(--bg3);
+    border-radius: 20px;
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .oven-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--red-lit));
+    border-radius: 20px;
+    width: 0%;
+    transition: width .1s linear;
+  }
+  .oven-label {
+    font-family: 'Oswald', sans-serif;
+    font-size: .85rem;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+
+  /* Confetti */
+  .confetti-piece {
+    position: fixed;
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 9999;
+    animation: confettiFall linear forwards;
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* Completion banner */
+  .build-complete {
+    display: none;
+    text-align: center;
+    padding: 20px;
+    background: linear-gradient(135deg, #1a3a1a, #2a4a1a);
+    border: 2px solid #2d7a2d;
+    border-radius: var(--radius);
+    margin-top: 16px;
+  }
+  .build-complete.visible { display: block; }
+  .build-complete .big-emoji { font-size: 3rem; margin-bottom: 8px; }
+  .build-complete h3 { font-family: 'Oswald', sans-serif; font-size: 1.5rem; color: var(--gold); letter-spacing: 1px; }
+  .build-complete p { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+
+  @media (max-width: 600px) {
+    .pizza-workshop { grid-template-columns: 1fr; }
+    .classify-grid { grid-template-columns: 1fr; }
+    .process-lane { flex-direction: column; align-items: flex-start; }
+    .lane-arrow { transform: rotate(90deg); }
+    .pizza-visual-wrap { position: static; }
+    .pizza-canvas { width: 170px; height: 170px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍕 PIZZA <span>RUN</span></h1>
+  <div id="score-bar">
+    <div class="score-chip">Fase <span id="hd-ch">—</span>/7</div>
+    <div class="score-chip">Pontos <span id="hd-pts">0</span></div>
+    <div id="progress-dots">
+      <div class="dot active" id="d0"></div>
+      <div class="dot" id="d1"></div>
+      <div class="dot" id="d2"></div>
+      <div class="dot" id="d3"></div>
+      <div class="dot" id="d4"></div>
+      <div class="dot" id="d5"></div>
+      <div class="dot" id="d6"></div>
+    </div>
+  </div>
+</header>
+
+<!-- INTRO -->
+<div class="screen active" id="intro-screen">
+  <div class="intro-emoji">🍕</div>
+  <div class="intro-title">PIZZA RUN</div>
+  <div class="intro-sub">Fluxo de Produção &amp; Estoques Intermediários</div>
+  <ul class="challenge-list">
+    <li>Desafio 1 — Organize o processo produtivo</li>
+    <li>Desafio 2 — Rastreie a pizza na linha</li>
+    <li>Desafio 3 — Identifique os pontos de estoque</li>
+    <li>Desafio 4 — Classifique os produtos</li>
+    <li>Desafio 5 — Encontre o gargalo</li>
+    <li>🏁 Missão Final — Proponha uma melhoria</li>
+    <li>🍕 BÔNUS — Monte sua própria pizza!</li>
+  </ul>
+  <button class="btn gold" onclick="startGame()">Iniciar Jogo 🍕</button>
+</div>
+
+<!-- CHALLENGE 1 -->
+<div class="screen" id="ch1-screen">
+  <div class="challenge-header">
+    <div class="ch-num">1</div>
+    <div>
+      <div class="ch-title">ORGANIZE O PROCESSO</div>
+      <div class="ch-desc">Arraste as etapas para a ordem correta de produção da mini pizza artesanal</div>
+    </div>
+  </div>
+  <div class="challenge-body">
+    <p class="muted" style="margin-bottom:12px;">⬇ Arraste os cartões para reordená-los na sequência correta:</p>
+    <div class="drag-zone" id="sort-zone"></div>
+    <div class="feedback" id="fb1"></div>
+    <div class="mt" style="display:flex;gap:10px;">
+      <button class="btn" onclick="checkSort()">Verificar ✓</button>
+      <button class="btn outline" onclick="shuffleSort()">Embaralhar 🔀</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHALLENGE 2 -->
+<div class="screen" id="ch2-screen">
+  <div class="challenge-header">
+    <div class="ch-num">2</div>
+    <div>
+      <div class="ch-title">RASTREIE A PIZZA</div>
+      <div class="ch-desc">A pizza acabou de sair do forno. Qual é a próxima etapa correta?</div>
+    </div>
+  </div>
+  <div class="challenge-body">
+    <p style="margin-bottom:16px;">🍕 Seu lote de <strong>6 mini pizzas</strong> acabou de completar a etapa <strong>Assar no Forno (20 min)</strong>. O que acontece a seguir?</p>
+    <div class="step-flow" id="track-opts"></div>
+    <div class="feedback" id="fb2"></div>
+    <div class="mt"><button class="btn" onclick="checkTrack()">Confirmar ✓</button></div>
+  </div>
+</div>
+
+<!-- CHALLENGE 3 -->
+<div class="screen" id="ch3-screen">
+  <div class="challenge-header">
+    <div class="ch-num">3</div>
+    <div>
+      <div class="ch-title">IDENTIFIQUE OS ESTOQUES</div>
+      <div class="ch-desc">Clique em todos os pontos onde existe material ou produto aguardando</div>
+    </div>
+  </div>
+  <div class="challenge-body">
+    <p class="muted" style="margin-bottom:12px;">Marque todas as etapas/momentos com ponto de estoque ou espera:</p>
+    <div class="stock-map" id="stock-nodes"></div>
+    <div class="feedback" id="fb3"></div>
+    <div class="mt"><button class="btn" onclick="checkStock()">Verificar ✓</button></div>
+  </div>
+</div>
+
+<!-- CHALLENGE 4 -->
+<div class="screen" id="ch4-screen">
+  <div class="challenge-header">
+    <div class="ch-num">4</div>
+    <div>
+      <div class="ch-title">CLASSIFIQUE OS PRODUTOS</div>
+      <div class="ch-desc">Clique em cada item para atribuí-lo à categoria correta</div>
+    </div>
+  </div>
+  <div class="challenge-body">
+    <div id="classify-ui"></div>
+    <div class="feedback" id="fb4"></div>
+    <div class="mt"><button class="btn" onclick="checkClassify()">Verificar ✓</button></div>
+  </div>
+</div>
+
+<!-- CHALLENGE 5 -->
+<div class="screen" id="ch5-screen">
+  <div class="challenge-header">
+    <div class="ch-num">5</div>
+    <div>
+      <div class="ch-title">ENCONTRE O GARGALO</div>
+      <div class="ch-desc">Com base nos tempos do processo, clique na etapa que é o gargalo principal</div>
+    </div>
+  </div>
+  <div class="challenge-body">
+    <p class="muted" style="margin-bottom:12px;">Os tempos abaixo são para o lote de 6 pizzas. Qual etapa representa o gargalo?</p>
+    <div class="process-lane" id="bottleneck-lane"></div>
+    <div class="feedback" id="fb5"></div>
+    <div class="mt"><button class="btn" onclick="checkBottleneck()">Confirmar ✓</button></div>
+  </div>
+</div>
+
+<!-- CHALLENGE 6 — MISSÃO FINAL -->
+<div class="screen" id="ch6-screen">
+  <div class="challenge-header">
+    <div class="ch-num" style="background:var(--gold-lit);">🏁</div>
+    <div>
+      <div class="ch-title">MISSÃO FINAL</div>
+      <div class="ch-desc">Proponha uma melhoria real para o fluxo da pizzaria</div>
+    </div>
+  </div>
+  <div class="challenge-body">
+    <p>Com base em tudo que você analisou no processo — etapas, estoques, gargalo — escreva <strong>uma melhoria concreta</strong> para aumentar a capacidade ou melhorar o fluxo:</p>
+    <textarea id="mission-text" placeholder="Ex: Ligar o forno antes do planejamento elimina a espera da Etapa 4 e reduz o tempo total de 53 min para ~43 min, permitindo produzir 2 lotes por hora..."></textarea>
+    <div class="mt"><p class="muted">Dica: pense em tempo, quantidade, recursos ou eliminação de esperas.</p></div>
+    <div class="feedback" id="fb6"></div>
+    <div class="mt"><button class="btn gold" onclick="checkMission()">Enviar Proposta 🚀</button></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     CHALLENGE 7 — PIZZA BUILDER BÔNUS
+══════════════════════════════════════════ -->
+<div class="screen" id="ch7-screen">
+  <div class="challenge-header" style="background: linear-gradient(135deg,#8b0000,#c0392b);">
+    <div class="ch-num" style="background:var(--gold-lit);font-size:1.1rem;">🍕</div>
+    <div>
+      <div class="ch-title">MONTE SUA PIZZA!</div>
+      <div class="ch-desc">Fase Bônus — Execute cada etapa na ordem certa e veja sua pizza ganhar vida</div>
+    </div>
+  </div>
+  <div class="challenge-body">
+    <div class="pizza-workshop">
+
+      <!-- LEFT: Pizza visual -->
+      <div class="pizza-visual-wrap">
+        <div class="pizza-stage-label" id="pizza-stage-label">Aguardando início...</div>
+
+        <div class="pizza-canvas" id="pizza-canvas">
+          <!-- Layers, innermost first -->
+          <div class="pizza-layer layer-dough"   id="l-dough"></div>
+          <div class="pizza-layer layer-crust"   id="l-crust"></div>
+          <div class="pizza-layer layer-sauce"   id="l-sauce"></div>
+          <div class="pizza-layer layer-cheese"  id="l-cheese"></div>
+          <div class="pizza-layer layer-calabresa" id="l-calabresa"></div>
+          <div class="pizza-layer layer-onion"   id="l-onion"></div>
+          <div class="pizza-layer layer-baked"   id="l-baked"></div>
+          <div class="pizza-layer layer-baked-spots" id="l-baked-spots"></div>
+          <div class="pizza-layer layer-cut"     id="l-cut">
+            <div class="cut-diag1"></div>
+            <div class="cut-diag2"></div>
+          </div>
+        </div>
+
+        <!-- Oven timer -->
+        <div class="oven-timer" id="oven-timer">
+          <div class="oven-label" id="oven-label">🔥 ASSANDO... 0%</div>
+          <div class="oven-bar-track">
+            <div class="oven-bar-fill" id="oven-fill"></div>
+          </div>
+        </div>
+
+        <!-- Box -->
+        <div class="box-wrap" id="box-wrap">
+          <div class="box-container" onclick="toggleBox()">
+            <div class="box-base">🍕 PIZZA PRONTA</div>
+            <div class="box-lid" id="box-lid">📦</div>
+          </div>
+          <p class="muted" style="margin-top:6px;font-size:.75rem;">Clique para abrir/fechar a caixa</p>
+        </div>
+
+        <!-- Toppings legend -->
+        <div id="topping-legend" style="margin-top:14px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;"></div>
+      </div>
+
+      <!-- RIGHT: Steps -->
+      <div class="steps-panel" id="build-steps-panel"></div>
+    </div>
+
+    <!-- Completion banner -->
+    <div class="build-complete" id="build-complete">
+      <div class="big-emoji">🏆</div>
+      <h3>PIZZA PERFEITA!</h3>
+      <p>Você executou todas as etapas na sequência correta.<br>Sua pizza está embalada e pronta para entrega!</p>
+      <div style="margin-top:16px;">
+        <button class="btn gold" onclick="finishGame()">Ver Resultado Final 🎉</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div class="screen" id="result-screen">
+  <div class="result-circle">
+    <div class="big" id="final-pts">0</div>
+    <div class="label">PONTOS</div>
+  </div>
+  <div class="result-title" id="result-title">PARABÉNS!</div>
+  <p id="result-msg" style="color:var(--muted);max-width:500px;margin:0 auto 20px;"></p>
+  <div class="badge-row" id="badge-row"></div>
+  <hr>
+  <h3 style="font-family:'Oswald',sans-serif;letter-spacing:1px;color:var(--gold);margin-bottom:12px;">RESUMO DO PROCESSO</h3>
+  <div style="background:var(--bg2);border-radius:var(--radius);padding:16px;text-align:left;max-width:600px;margin:0 auto 24px;">
+    <p style="font-size:.9rem;line-height:1.8;color:var(--muted);">
+      🔴 <strong style="color:var(--text);">Gargalo:</strong> Assar no Forno — 20 min<br>
+      📦 <strong style="color:var(--text);">Estoques:</strong> Ingredientes separados, pizzas montadas, pizzas esfriando, embalagens prontas<br>
+      ⏱ <strong style="color:var(--text);">Tempo total:</strong> ~53 min por lote de 6 unidades<br>
+      🍕 <strong style="color:var(--text);">Sequência de montagem:</strong> Abrir massa → Molho → Queijo → Calabresa → Cebola → Forno → Corte → Caixa
+    </p>
+  </div>
+  <button class="btn outline" onclick="restartGame()">Jogar Novamente 🔄</button>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   GAME STATE
+═══════════════════════════════════════════ */
+let pts = 0;
+let currentChallenge = 0;
+const TOTAL = 7;
+
+const STEPS = [
+  { id:'plan',  icon:'📋', label:'Planejamento',           time:'8 min',   desc:'Definição de cardápio e organização' },
+  { id:'ing',   icon:'🧅', label:'Escolha dos Alimentos',  time:'3 min',   desc:'Separação de massa, molho, queijo...' },
+  { id:'mont',  icon:'🍕', label:'Montagem da Pizza',      time:'7 min',   desc:'Aplicação dos ingredientes' },
+  { id:'wait',  icon:'⏳', label:'Espera Forno + Entrada', time:'≈10 min', desc:'Forno aquecendo em paralelo' },
+  { id:'forn',  icon:'🔥', label:'Assar a Pizza',          time:'20 min',  desc:'Cozimento até massa dourada — GARGALO' },
+  { id:'desenf',icon:'🫴', label:'Desenformar',            time:'5 min',   desc:'Retirada das pizzas da forma' },
+  { id:'corte', icon:'🔪', label:'Corte e Finalização',    time:'5 min',   desc:'Corte em fatias e verificação visual' },
+  { id:'emb',   icon:'📦', label:'Embalar e Lacrar',       time:'≈5 min',  desc:'Embalagem individual e lacre' },
+  { id:'entg',  icon:'🛵', label:'Entrega ou Retirada',    time:'Variável',desc:'Pedido entregue ao cliente' },
+];
+const CORRECT_ORDER = STEPS.map(s=>s.id);
+
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function updateHUD(){
+  document.getElementById('hd-ch').textContent = currentChallenge;
+  document.getElementById('hd-pts').textContent = pts;
+  for(let i=0;i<TOTAL;i++){
+    const d=document.getElementById('d'+i);
+    if(!d) continue;
+    d.className='dot'+(i<currentChallenge-1?' done':i===currentChallenge-1?' active':'');
+  }
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function startGame(){
+  pts=0; currentChallenge=1;
+  updateHUD();
+  buildChallenge1();
+  showScreen('ch1-screen');
+}
+
+function nextChallenge(){
+  currentChallenge++;
+  updateHUD();
+  if(currentChallenge===2){ buildChallenge2(); showScreen('ch2-screen'); }
+  else if(currentChallenge===3){ buildChallenge3(); showScreen('ch3-screen'); }
+  else if(currentChallenge===4){ buildChallenge4(); showScreen('ch4-screen'); }
+  else if(currentChallenge===5){ buildChallenge5(); showScreen('ch5-screen'); }
+  else if(currentChallenge===6){ showScreen('ch6-screen'); }
+  else if(currentChallenge===7){ buildChallenge7(); showScreen('ch7-screen'); }
+  else { showResult(); }
+}
+
+function addPts(n){ pts+=n; document.getElementById('hd-pts').textContent=pts; }
+
+function showFeedback(id,ok,msg){
+  const el=document.getElementById(id);
+  el.className='feedback '+(ok?'ok':'err');
+  el.textContent=msg;
+  el.style.display='block';
+}
+function hideFeedback(id){ document.getElementById(id).style.display='none'; }
+
+/* ═══ CHALLENGE 1 ═══ */
+let sortOrder=[];
+function buildChallenge1(){ sortOrder=shuffle(STEPS); renderSort(); hideFeedback('fb1'); }
+function renderSort(){
+  const zone=document.getElementById('sort-zone');
+  zone.innerHTML='';
+  sortOrder.forEach((s,i)=>{
+    const div=document.createElement('div');
+    div.className='drag-item';
+    div.draggable=true;
+    div.dataset.idx=i;
+    div.innerHTML=`<span class="icon">${s.icon}</span><div><strong>${s.label}</strong><br><span style="font-size:.8rem;color:var(--muted)">${s.desc}</span></div>`;
+    div.addEventListener('dragstart',dragStart);
+    div.addEventListener('dragover',dragOver);
+    div.addEventListener('drop',dropItem);
+    zone.appendChild(div);
+  });
+}
+let dragging=null;
+function dragStart(e){ dragging=this; this.style.opacity='.5'; }
+function dragOver(e){ e.preventDefault(); }
+function dropItem(e){
+  e.preventDefault();
+  if(dragging===this){dragging.style.opacity='1';return;}
+  const zone=document.getElementById('sort-zone');
+  const items=[...zone.children];
+  const fromIdx=items.indexOf(dragging);
+  const toIdx=items.indexOf(this);
+  const tmp=sortOrder[fromIdx];
+  sortOrder[fromIdx]=sortOrder[toIdx];
+  sortOrder[toIdx]=tmp;
+  dragging.style.opacity='1';
+  dragging=null;
+  renderSort();
+}
+function shuffleSort(){ sortOrder=shuffle(sortOrder); renderSort(); hideFeedback('fb1'); }
+function checkSort(){
+  const correct=sortOrder.every((s,i)=>s.id===CORRECT_ORDER[i]);
+  if(correct){
+    showFeedback('fb1',true,'✅ Perfeito! Você organizou as 9 etapas na sequência correta. +20 pontos');
+    addPts(20);
+    setTimeout(nextChallenge,2000);
+  } else {
+    let matches=sortOrder.filter((s,i)=>s.id===CORRECT_ORDER[i]).length;
+    showFeedback('fb1',false,`❌ ${matches} de 9 etapas estão na posição correta. Tente reordenar as demais!`);
+  }
+}
+
+/* ═══ CHALLENGE 2 ═══ */
+const trackOptions=[
+  { id:'desenf', label:'Desenformar', desc:'Retirar cuidadosamente as pizzas da forma' },
+  { id:'emb',    label:'Embalar imediatamente', desc:'Colocar direto na caixa enquanto quente' },
+  { id:'corte',  label:'Ir direto para o corte', desc:'Cortar sem tirar da forma' },
+  { id:'entg',   label:'Entregar ao cliente', desc:'Pedido segue para entrega direta' },
+];
+let selectedTrack=null;
+function buildChallenge2(){
+  const c=document.getElementById('track-opts');
+  c.innerHTML=''; hideFeedback('fb2'); selectedTrack=null;
+  trackOptions.forEach(o=>{
+    const d=document.createElement('div');
+    d.className='step-card';
+    d.dataset.id=o.id;
+    d.innerHTML=`<div class="step-num">→</div><div><strong>${o.label}</strong><br><span style="font-size:.82rem;color:var(--muted)">${o.desc}</span></div>`;
+    d.onclick=()=>{ document.querySelectorAll('#track-opts .step-card').forEach(x=>x.classList.remove('selected')); d.classList.add('selected'); selectedTrack=o.id; };
+    c.appendChild(d);
+  });
+}
+function checkTrack(){
+  if(!selectedTrack){ showFeedback('fb2',false,'Selecione uma opção primeiro.'); return; }
+  if(selectedTrack==='desenf'){
+    showFeedback('fb2',true,'✅ Correto! Após o forno, as pizzas precisam ser desenformadas antes do corte. +15 pontos');
+    addPts(15);
+    setTimeout(nextChallenge,2000);
+  } else {
+    showFeedback('fb2',false,'❌ Não está certo. Pense: as pizzas saem do forno ainda na forma — o que precisa acontecer primeiro?');
+  }
+}
+
+/* ═══ CHALLENGE 3 ═══ */
+const stockNodes=[
+  { id:'plan',  name:'Planejamento',          desc:'Lista e cardápio definidos',    isStock:false },
+  { id:'ing',   name:'Ingredientes Separados', desc:'6 porções prontas aguardando', isStock:true  },
+  { id:'mont',  name:'Montagem',               desc:'Aplicação dos ingredientes',   isStock:false },
+  { id:'pmont', name:'Pizzas Montadas',        desc:'Aguardando forno aquecer',     isStock:true  },
+  { id:'forno', name:'Forno (assar)',           desc:'20 min de cozimento',          isStock:false },
+  { id:'esfr',  name:'Pizzas Esfriando',       desc:'Entre forno e desenformar',    isStock:true  },
+  { id:'corte', name:'Corte/Finalização',      desc:'Verificação visual',           isStock:false },
+  { id:'embp',  name:'Embalagens Prontas',     desc:'Aguardando coleta/entrega',    isStock:true  },
+  { id:'entg',  name:'Entrega',                desc:'Pedido enviado ao cliente',    isStock:false },
+];
+let markedStock=new Set();
+function buildChallenge3(){
+  const c=document.getElementById('stock-nodes');
+  c.innerHTML=''; markedStock.clear(); hideFeedback('fb3');
+  stockNodes.forEach(n=>{
+    const d=document.createElement('div');
+    d.className='stock-node';
+    d.innerHTML=`<div class="sname">${n.name}</div><div class="sdesc">${n.desc}</div>`;
+    d.onclick=()=>{ if(markedStock.has(n.id)){markedStock.delete(n.id);d.classList.remove('marked');}else{markedStock.add(n.id);d.classList.add('marked');} };
+    c.appendChild(d);
+  });
+}
+function checkStock(){
+  const correct=stockNodes.filter(n=>n.isStock).map(n=>n.id);
+  const missing=correct.filter(id=>!markedStock.has(id));
+  const extra=[...markedStock].filter(id=>!correct.includes(id));
+  if(!missing.length&&!extra.length){
+    showFeedback('fb3',true,'✅ Excelente! Você identificou todos os 4 pontos de estoque/espera. +20 pontos');
+    addPts(20);
+    setTimeout(nextChallenge,2000);
+  } else {
+    let msg='❌ ';
+    if(extra.length) msg+=`${extra.length} marcação(ões) errada(s). `;
+    if(missing.length) msg+=`Faltam ${missing.length} ponto(s) de estoque. `;
+    msg+='Procure onde materiais ficam parados aguardando.';
+    showFeedback('fb3',false,msg);
+  }
+}
+
+/* ═══ CHALLENGE 4 ═══ */
+const classItems=[
+  { id:'massa',    label:'Massa de Pizza',    cat:'mp'  },
+  { id:'molho',    label:'Molho de Tomate',   cat:'mp'  },
+  { id:'queijo',   label:'Queijo Mussarela',  cat:'mp'  },
+  { id:'montada',  label:'Pizza Montada',     cat:'pip' },
+  { id:'assada',   label:'Pizza Assada',      cat:'sa'  },
+  { id:'fatiada',  label:'Pizza Fatiada',     cat:'sa'  },
+  { id:'embalada', label:'Pizza Embalada',    cat:'pa'  },
+  { id:'caixa',    label:'Caixa de Entrega',  cat:'pa'  },
+];
+const cats=[
+  { id:'mp',  label:'Matéria-Prima' },
+  { id:'pip', label:'Produto em Processo' },
+  { id:'sa',  label:'Semiacabado' },
+  { id:'pa',  label:'Produto Acabado' },
+];
+let classAssign={};
+function buildChallenge4(){
+  classAssign={}; hideFeedback('fb4');
+  const ui=document.getElementById('classify-ui');
+  ui.innerHTML='';
+  const pool=document.createElement('div');
+  pool.innerHTML='<p class="muted" style="margin-bottom:8px;">Itens — clique para selecionar, depois clique na categoria:</p>';
+  const prow=document.createElement('div');
+  prow.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;';
+  classItems.forEach(item=>{
+    const ch=document.createElement('div');
+    ch.className='classify-chip';
+    ch.id='chip-'+item.id;
+    ch.textContent=item.label;
+    ch.onclick=()=>selectChip(item.id);
+    prow.appendChild(ch);
+  });
+  pool.appendChild(prow);
+  ui.appendChild(pool);
+  const grid=document.createElement('div');
+  grid.className='classify-grid';
+  cats.forEach(cat=>{
+    const col=document.createElement('div');
+    col.className='classify-col';
+    col.innerHTML=`<h4>${cat.label}</h4><div class="drag-zone target" id="cat-${cat.id}" style="min-height:60px;flex-direction:row;flex-wrap:wrap;gap:6px;align-items:flex-start;padding:8px;"></div>`;
+    col.querySelector('h4').onclick=()=>assignSelected(cat.id);
+    col.querySelector('.drag-zone').onclick=(e)=>{ if(e.target===col.querySelector('.drag-zone')) assignSelected(cat.id); };
+    grid.appendChild(col);
+  });
+  ui.appendChild(grid);
+}
+let selectedChip=null;
+function selectChip(id){
+  document.querySelectorAll('.classify-chip').forEach(c=>c.style.border='1px solid var(--bg3)');
+  selectedChip=id;
+  const chip=document.getElementById('chip-'+id);
+  if(chip) chip.style.border='2px solid var(--gold)';
+}
+function assignSelected(catId){
+  if(!selectedChip) return;
+  classAssign[selectedChip]=catId;
+  const chip=document.getElementById('chip-'+selectedChip);
+  if(chip){ chip.style.border='1px solid var(--bg3)'; document.getElementById('cat-'+catId).appendChild(chip); }
+  selectedChip=null;
+}
+function checkClassify(){
+  let wrong=0;
+  classItems.forEach(item=>{ if(classAssign[item.id]!==item.cat) wrong++; });
+  if(Object.keys(classAssign).length<classItems.length){
+    showFeedback('fb4',false,`❌ Ainda faltam ${classItems.length-Object.keys(classAssign).length} item(ns). Selecione e clique na categoria.`);
+    return;
+  }
+  if(!wrong){
+    showFeedback('fb4',true,'✅ Classificação perfeita! Você domina MP, PEP, Semiacabado e PA. +20 pontos');
+    addPts(20);
+    setTimeout(nextChallenge,2000);
+  } else {
+    showFeedback('fb4',false,`❌ ${wrong} item(ns) incorreto(s). Revise: pizzas embaladas = Produto Acabado; transformadas mas não prontas = Semiacabado.`);
+  }
+}
+
+/* ═══ CHALLENGE 5 ═══ */
+const bottleneckSteps=[
+  { id:'plan',  label:'Planejamento', time:'8 min',  isBottleneck:false },
+  { id:'ing',   label:'Ingredientes', time:'3 min',  isBottleneck:false },
+  { id:'mont',  label:'Montagem',     time:'7 min',  isBottleneck:false },
+  { id:'wait',  label:'Espera Forno', time:'10 min', isBottleneck:false },
+  { id:'forn',  label:'Forno',        time:'20 min', isBottleneck:true  },
+  { id:'desenf',label:'Desenformar',  time:'5 min',  isBottleneck:false },
+  { id:'corte', label:'Corte',        time:'5 min',  isBottleneck:false },
+  { id:'emb',   label:'Embalar',      time:'5 min',  isBottleneck:false },
+];
+let selectedBottleneck=null;
+function buildChallenge5(){
+  const lane=document.getElementById('bottleneck-lane');
+  lane.innerHTML=''; selectedBottleneck=null; hideFeedback('fb5');
+  bottleneckSteps.forEach((s,i)=>{
+    const d=document.createElement('div');
+    d.className='lane-step';
+    d.dataset.id=s.id;
+    d.innerHTML=`${s.label}<span class="stime">${s.time}</span>`;
+    d.onclick=()=>{ document.querySelectorAll('.lane-step').forEach(x=>x.classList.remove('picked')); d.classList.add('picked'); selectedBottleneck=s.id; };
+    lane.appendChild(d);
+    if(i<bottleneckSteps.length-1){ const arr=document.createElement('span'); arr.className='lane-arrow'; arr.textContent='→'; lane.appendChild(arr); }
+  });
+}
+function checkBottleneck(){
+  if(!selectedBottleneck){ showFeedback('fb5',false,'Clique em uma etapa primeiro.'); return; }
+  if(selectedBottleneck==='forn'){
+    showFeedback('fb5',true,'✅ Correto! O Forno (20 min) é o gargalo — maior tempo de ciclo, limita toda a capacidade. +15 pontos');
+    addPts(15);
+    setTimeout(nextChallenge,2000);
+  } else {
+    showFeedback('fb5',false,'❌ Não está certo. O gargalo é a etapa com maior tempo de ciclo. Compare os tempos!');
+  }
+}
+
+/* ═══ CHALLENGE 6 ═══ */
+function checkMission(){
+  const text=document.getElementById('mission-text').value.trim();
+  if(text.length<30){ showFeedback('fb6',false,'Escreva uma proposta mais detalhada (mínimo 30 caracteres).'); return; }
+  addPts(10);
+  showFeedback('fb6',true,'✅ Proposta registrada! Bom raciocínio estratégico. +10 pontos');
+  setTimeout(()=>{ currentChallenge++; updateHUD(); buildChallenge7(); showScreen('ch7-screen'); }, 2000);
+}
+
+/* ═══════════════════════════════════════════
+   CHALLENGE 7 — PIZZA BUILDER
+═══════════════════════════════════════════ */
+const buildSteps = [
+  {
+    id: 'dough',
+    icon: '🫓',
+    name: 'Abrir a massa',
+    hint: 'Estique a massa em formato circular sobre a bancada',
+    action: 'Abrir Massa',
+    layer: 'l-dough',
+    extraLayers: ['l-crust'],
+    stageLabel: 'Massa aberta — base pronta!',
+    toppingColor: '#d4a574',
+    toppingLabel: 'Massa'
+  },
+  {
+    id: 'sauce',
+    icon: '🥫',
+    name: 'Passar o molho de tomate',
+    hint: 'Espalhe o molho em espiral do centro para as bordas',
+    action: 'Aplicar Molho',
+    layer: 'l-sauce',
+    stageLabel: 'Molho espalhado — cheiro irresistível!',
+    toppingColor: '#c0392b',
+    toppingLabel: 'Molho'
+  },
+  {
+    id: 'cheese',
+    icon: '🧀',
+    name: 'Jogar queijo mussarela',
+    hint: 'Distribua o queijo fatiado cobrindo toda a superfície',
+    action: 'Colocar Queijo',
+    layer: 'l-cheese',
+    stageLabel: 'Mussarela distribuída!',
+    toppingColor: '#f5e642',
+    toppingLabel: 'Mussarela'
+  },
+  {
+    id: 'calabresa',
+    icon: '🌶️',
+    name: 'Colocar calabresa fatiada',
+    hint: 'Distribua as rodelas de calabresa uniformemente',
+    action: 'Adicionar Calabresa',
+    layer: 'l-calabresa',
+    stageLabel: 'Calabresa no lugar — quase lá!',
+    toppingColor: '#8b1a1a',
+    toppingLabel: 'Calabresa'
+  },
+  {
+    id: 'onion',
+    icon: '🧅',
+    name: 'Distribuir cebola',
+    hint: 'Espalhe as rodelas de cebola por toda a pizza',
+    action: 'Colocar Cebola',
+    layer: 'l-onion',
+    stageLabel: 'Cebola distribuída — montagem concluída!',
+    toppingColor: '#c9a0dc',
+    toppingLabel: 'Cebola'
+  },
+  {
+    id: 'bake',
+    icon: '🔥',
+    name: 'Assar no forno (20 min)',
+    hint: 'Forno pré-aquecido a 280°C — aguarde até dourar',
+    action: 'Levar ao Forno',
+    layer: 'l-baked',
+    extraLayers: ['l-baked-spots'],
+    stageLabel: '🔥 Assando... aguarde!',
+    isOven: true,
+    toppingColor: '#e67e22',
+    toppingLabel: 'Assada'
+  },
+  {
+    id: 'cut',
+    icon: '🔪',
+    name: 'Cortar em fatias',
+    hint: 'Use a cortadora circular — 8 fatias iguais',
+    action: 'Cortar Pizza',
+    layer: 'l-cut',
+    stageLabel: 'Pizza cortada em 8 fatias!',
+    toppingColor: '#ffffff',
+    toppingLabel: 'Cortada'
+  },
+  {
+    id: 'box',
+    icon: '📦',
+    name: 'Fechar a caixa',
+    hint: 'Dobre a tampa da caixa e lacre com adesivo',
+    action: 'Fechar Caixa',
+    stageLabel: '📦 Pizza embalada — pronta para entrega!',
+    isBox: true,
+    toppingColor: '#c8860a',
+    toppingLabel: 'Embalada'
+  }
+];
+
+let currentBuildStep = 0;
+let ovenInterval = null;
+let boxOpen = false;
+
+function buildChallenge7() {
+  currentBuildStep = 0;
+  boxOpen = false;
+
+  // Reset pizza visuals
+  document.querySelectorAll('.pizza-layer').forEach(l => l.classList.remove('visible'));
+  document.getElementById('pizza-stage-label').textContent = 'Aguardando início...';
+  document.getElementById('oven-timer').classList.remove('visible');
+  document.getElementById('box-wrap').classList.remove('visible');
+  document.getElementById('box-lid').classList.remove('open');
+  document.getElementById('topping-legend').innerHTML = '';
+  document.getElementById('build-complete').classList.remove('visible');
+
+  const panel = document.getElementById('build-steps-panel');
+  panel.innerHTML = '';
+
+  buildSteps.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = 'build-step' + (i === 0 ? ' active-step' : ' locked');
+    div.id = 'bstep-' + s.id;
+
+    div.innerHTML = `
+      <div class="step-icon-wrap">${s.icon}</div>
+      <div class="step-info">
+        <div class="step-name">${s.name}</div>
+        <div class="step-hint">${s.hint}</div>
+      </div>
+      <span class="step-check">✅</span>
+      ${i === 0 ? `<button class="step-action-btn" onclick="executeStep(${i})">${s.action}</button>` : ''}
+    `;
+    panel.appendChild(div);
+  });
+}
+
+function executeStep(idx) {
+  const s = buildSteps[idx];
+  const stepEl = document.getElementById('bstep-' + s.id);
+
+  if (s.isOven) {
+    runOven(idx, s, stepEl);
+    return;
+  }
+
+  if (s.isBox) {
+    completeStep(idx, s, stepEl);
+    document.getElementById('box-wrap').classList.add('visible');
+    document.getElementById('box-lid').classList.remove('open'); // closed = sealed
+    setTimeout(() => triggerConfetti(), 300);
+    return;
+  }
+
+  // Show layer(s)
+  if (s.layer) {
+    document.getElementById(s.layer).classList.add('visible');
+  }
+  if (s.extraLayers) {
+    s.extraLayers.forEach(l => document.getElementById(l).classList.add('visible'));
+  }
+
+  // Pulse animation
+  const canvas = document.getElementById('pizza-canvas');
+  canvas.classList.add('pulse');
+  setTimeout(() => canvas.classList.remove('pulse'), 500);
+
+  completeStep(idx, s, stepEl);
+}
+
+function runOven(idx, s, stepEl) {
+  // Remove button during baking
+  const btn = stepEl.querySelector('.step-action-btn');
+  if (btn) btn.disabled = true;
+  if (btn) btn.textContent = '⏳ Assando...';
+
+  document.getElementById('pizza-stage-label').textContent = s.stageLabel;
+  document.getElementById('oven-timer').classList.add('visible');
+
+  let progress = 0;
+  const fill = document.getElementById('oven-fill');
+  const label = document.getElementById('oven-label');
+
+  ovenInterval = setInterval(() => {
+    progress += 2;
+    fill.style.width = progress + '%';
+    label.textContent = `🔥 ASSANDO... ${progress}%`;
+
+    if (progress >= 100) {
+      clearInterval(ovenInterval);
+      label.textContent = '✅ PIZZA ASSADA!';
+
+      // Show bake layers
+      document.getElementById('l-baked').classList.add('visible');
+      document.getElementById('l-baked-spots').classList.add('visible');
+
+      const canvas = document.getElementById('pizza-canvas');
+      canvas.classList.add('pulse');
+      setTimeout(() => canvas.classList.remove('pulse'), 500);
+
+      setTimeout(() => {
+        document.getElementById('oven-timer').classList.remove('visible');
+        completeStep(idx, s, stepEl);
+      }, 800);
+    }
+  }, 60); // 3 seconds total (50 ticks × 60ms)
+}
+
+function completeStep(idx, s, stepEl) {
+  stepEl.classList.remove('active-step', 'locked');
+  stepEl.classList.add('done');
+
+  // Update stage label
+  document.getElementById('pizza-stage-label').textContent = s.stageLabel;
+
+  // Add to legend
+  const legend = document.getElementById('topping-legend');
+  const badge = document.createElement('span');
+  badge.style.cssText = `
+    background: ${s.toppingColor};
+    color: ${s.toppingColor === '#f5e642' || s.toppingColor === '#ffffff' ? '#111' : '#fff'};
+    border-radius: 12px;
+    padding: 3px 10px;
+    font-size: .72rem;
+    font-weight: 600;
+  `;
+  badge.textContent = '✓ ' + s.toppingLabel;
+  legend.appendChild(badge);
+
+  currentBuildStep = idx + 1;
+
+  if (currentBuildStep >= buildSteps.length) {
+    // All done!
+    setTimeout(() => {
+      document.getElementById('build-complete').classList.add('visible');
+      triggerConfetti();
+      addPts(15);
+    }, 500);
+    return;
+  }
+
+  // Unlock next step
+  const next = buildSteps[currentBuildStep];
+  const nextEl = document.getElementById('bstep-' + next.id);
+  nextEl.classList.remove('locked');
+  nextEl.classList.add('active-step');
+
+  // Add action button to next step
+  const btn = document.createElement('button');
+  btn.className = 'step-action-btn' + (currentBuildStep === buildSteps.length - 1 ? ' gold-btn' : '');
+  btn.textContent = next.action;
+  btn.setAttribute('onclick', `executeStep(${currentBuildStep})`);
+  nextEl.appendChild(btn);
+
+  // Scroll into view
+  setTimeout(() => nextEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 200);
+}
+
+function toggleBox() {
+  const lid = document.getElementById('box-lid');
+  boxOpen = !boxOpen;
+  lid.classList.toggle('open', boxOpen);
+}
+
+function triggerConfetti() {
+  const colors = ['#f39c12','#c0392b','#e74c3c','#f7c259','#ffffff','#2ecc71'];
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.cssText = `
+      left: ${Math.random()*100}vw;
+      top: -10px;
+      background: ${colors[Math.floor(Math.random()*colors.length)]};
+      width: ${6+Math.random()*8}px;
+      height: ${6+Math.random()*8}px;
+      border-radius: ${Math.random()>0.5?'50%':'2px'};
+      animation-duration: ${1.5+Math.random()*2}s;
+      animation-delay: ${Math.random()*0.8}s;
+    `;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 4000);
+  }
+}
+
+function finishGame() {
+  currentChallenge = 8;
+  updateHUD();
+  showResult();
+}
+
+/* ═══ RESULT ═══ */
+function showResult(){
+  document.getElementById('final-pts').textContent=pts;
+  let title='',msg='';
+  if(pts>=95){ title='🏆 MESTRE DA PIZZARIA!'; msg='Você domina o processo produtivo — da matéria-prima ao produto acabado, e ainda monta uma pizza impecável!'; }
+  else if(pts>=65){ title='🥈 PIZZAIOLO EXPERIENTE'; msg='Bom trabalho! Você entende o fluxo, identifica gargalos e sabe montar uma pizza de qualidade.'; }
+  else { title='🍕 PIZZAIOLO APRENDIZ'; msg='Continue praticando! O processo produtivo tem muitos detalhes — revise os conceitos e tente novamente.'; }
+  document.getElementById('result-title').textContent=title;
+  document.getElementById('result-msg').textContent=msg;
+
+  const badges=document.getElementById('badge-row');
+  badges.innerHTML='';
+  ['Sequência ✓','Rastreamento ✓','Estoques ✓','Classificação ✓','Gargalo ✓','Melhoria ✓','Pizza Montada 🍕'].forEach(b=>{
+    const el=document.createElement('div');
+    el.className='badge'; el.textContent=b;
+    badges.appendChild(el);
+  });
+  showScreen('result-screen');
+}
+
+function restartGame(){ startGame(); }
+</script>
+</body>
+</html>
